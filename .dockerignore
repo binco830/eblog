@@ -1,0 +1,15 @@
+.git
+.github
+.workbuddy
+*.log
+.DS_Store
+README.md
+LICENSE
+compose.yml
+compose.local.yml
+# 个人数据与照片不打包进镜像，由 compose 挂载卷提供
+data/*.sqlite
+data/*.sqlite-*
+data/*.zip
+photo/*
+!photo/.htaccess

@@ -1,0 +1,14 @@
+services:
+  eblog:
+    image: ghcr.io/binco830/eblog:latest
+    container_name: eblog
+    restart: unless-stopped
+    ports:
+      # 默认 NAS 访问端口 8088；冲突时可在同目录 .env 里写 EBLOG_PORT=8089
+      - "${EBLOG_PORT:-8088}:80"
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      # 只持久化数据与照片，不要挂载整个站点目录（会覆盖程序代码）
+      - ./data:/var/www/html/data
+      - ./photo:/var/www/html/photo

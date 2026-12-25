@@ -1,0 +1,104 @@
+# e家记
+
+轻量自托管家庭图文记忆册 · 当前版本 **V4.0.202612**
+
+一个给一家人记录旅行与日常的地方：按时间轴整理照片和文字，手机、电脑、NAS 都能随时翻阅。PHP + SQLite 单文件架构，无需独立数据库，一台 NAS 即可长期运行。
+
+## 主要功能
+
+- 全站登录门禁，单密码即可使用，长辈无需注册账号
+- 时间轴首页、栏目分类、搜索、归档、草稿箱
+- 富文本编辑：颜色、字号、对齐、离线表情、粘贴/拖拽上传、图片等比缩放
+- 照片保留原文件名 + 3 位随机数，读取 EXIF 拍摄时间排序；5MB 以内原图无损保留，超过 5MB 高画质压缩至约 70%
+- 自动生成浏览预览图与缩略图；动图原样保留；支持 mp4/webm/mov 等视频（≤100MB）
+- 封面默认首图且可改选；灯箱支持缩略图列、键盘/左右箭头、手机滑动切图与双指缩放、电脑滚轮缩放与拖动、灯箱内直接切换原图、实时显示尺寸与容量
+- 上传进度条与速率显示；一键全站备份、单篇文章照片包下载；手机端悬浮标题栏与抽屉菜单
+
+## 一键部署（推荐，不需要下载源码）
+
+在 NAS 上建一个空文件夹（例如 `/vol1/1000/docker/eblog`），在里面新建 `compose.yml`：
+
+```yaml
+services:
+  eblog:
+    image: ghcr.io/binco830/eblog:latest
+    container_name: eblog
+    restart: unless-stopped
+    ports:
+      - "8088:80"
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - ./data:/var/www/html/data
+      - ./photo:/var/www/html/photo
+```
+
+然后在该目录执行：
+
+```bash
+docker compose up -d
+```
+
+访问 `http://NAS的IP:8088` 即可。
+
+> 默认镜像托管在 GitHub Container Registry（GHCR），无需注册 Docker Hub；首次发布后需将 GHCR 包设为 Public，别人才能免登录拉取。
+> 若后续额外发布了 Docker Hub 镜像，可把地址换为 `binco830/eblog:latest`，国内 NAS 拉取通常更快。
+> 端口冲突时把 `8088:80` 左边改成其他端口，例如 `8089:80`。
+
+### 飞牛 / 群晖 / 绿联图形界面
+
+1. 在共享目录新建 `eblog` 文件夹，放入上面的 `compose.yml`
+2. 飞牛：Docker → Compose / 项目 → 新建 → 选择该文件夹 → 构建并启动
+3. 群晖：Container Manager → 项目 → 新增 → 选择该文件夹 → 启动
+4. 绿联：Docker → 项目 → 新建 → 导入 compose 文件 → 启动
+
+容器首次启动会自动修复 `data/`、`photo/` 的属主权限，适配 NAS 的 UID，一般不需要手动 `chown`。
+
+## 首次登录与安全提醒
+
+- 默认登录密码：`123`；管理员密码：`456`
+- **公开或外网访问前，请务必在「系统设置」中修改这两个密码**
+- 如需外网访问，建议走 VPN 或 NAS 的反向代理 + HTTPS，不要直接暴露默认密码
+
+## 数据与备份
+
+所有数据都在宿主机当前目录的两个文件夹里，与镜像完全分离：
+
+- `data/eblog.sqlite`：文章、分类、评论、密码等全部数据库内容
+- `photo/`：所有照片原图、派生预览图与视频
+
+升级镜像只需 `docker compose pull && docker compose up -d`，数据不会丢失。
+
+备份方式二选一：
+- 压缩这两个目录（`tar -czf eblog-backup.tgz data photo`）
+- 或登录网页，点管理菜单的「一键备份」下载完整包
+
+> SQLite 处于 WAL 模式：若直接从运行中的容器拷贝 `eblog.sqlite`，请一并拷走同目录的 `-wal` / `-shm` 文件，或先停容器再拷，避免漏掉最近写入。
+
+## 从源码自己构建
+
+```bash
+git clone https://github.com/binco830/eblog.git
+cd eblog
+docker compose -f compose.local.yml up -d --build
+```
+
+`compose.local.yml` 使用本地 `Dockerfile` 构建；分发给别人请用只含 `image:` 的 `compose.yml`。
+
+环境要求（仅源码构建时需要）：PHP 7.3+ / 8.x，扩展 `pdo_sqlite`、`sqlite3`、`gd`（JPEG/PNG/WebP）、`zip`、`exif`、`mbstring`，上传上限建议 100M、内存 512M、超时 300s。
+
+## 维护者：发布新镜像
+
+1. **仅需 GitHub 账号即可发布**：打 tag 并推送，Actions 会自动构建 `linux/amd64` + `linux/arm64` 双架构镜像并推送到 GHCR，无需任何额外密钥：
+
+```bash
+git tag v4.0.202612
+git push origin v4.0.202612
+```
+
+2. GHCR 镜像默认为私有，首次发布后到 GitHub 仓库右侧 `Packages` → 对应包 → `Package settings` → `Change visibility` → `Public`，别人才能免登录拉取。
+3. **（可选）以后补充 Docker Hub 镜像**：注册 Docker Hub 并建 Access Token，在仓库 `Settings → Secrets and variables → Actions` 添加 `DOCKERHUB_USERNAME` 和 `DOCKERHUB_TOKEN`，再手动运行一次 Actions（或打新 tag），工作流会自动同时推送到 Docker Hub，无需改代码。
+
+## 开源协议
+
+MIT License，详见 [LICENSE](LICENSE)。

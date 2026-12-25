@@ -1,0 +1,16 @@
+# 本地从源码构建使用；给他人分发请用 compose.yml（直接拉镜像）
+services:
+  eblog:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: eblog:v4.0.202612
+    container_name: eblog
+    restart: unless-stopped
+    ports:
+      - "${EBLOG_PORT:-8088}:80"
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - ./data:/var/www/html/data
+      - ./photo:/var/www/html/photo
