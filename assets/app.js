@@ -653,7 +653,11 @@
       var pwd = $('#admin-pwd').value;
       var fd = new FormData();
       fd.append('password', pwd);
-      fetch('admin_verify.php', { method: 'POST', body: fd })
+      fetch('admin_verify.php', {
+        method: 'POST',
+        body: fd,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      })
         .then(function (r) { return r.json(); })
         .then(function (data) {
           if (data.ok) {

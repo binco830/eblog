@@ -369,6 +369,9 @@ table.data-table td.actions{white-space:nowrap}
 .site-footer{background:var(--navy);color:#b7c5d1;text-align:center;padding:16px 0;font-size:12px;letter-spacing:.4px;margin-top:auto}
 .about-version{margin-top:22px;padding:10px 14px;background:#f4f7fa;border-left:3px solid var(--red);border-radius:4px;font-size:13px;color:#5b6b7a}
 .about-version strong{color:var(--red);font-weight:700}
+.about-site{margin-top:10px;font-size:13px;color:#5b6b7a}
+.about-site a{color:var(--red);text-decoration:none;border-bottom:1px solid currentColor}
+.about-site a:hover{opacity:.8}
 
 /* 时间轴：文章列表与归档 */
 .timeline{position:relative;padding-left:112px}

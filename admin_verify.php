@@ -6,15 +6,23 @@ declare(strict_types=1);
 require_once __DIR__ . '/inc/auth.php';
 require_login('admin_verify.php');
 
-header('Content-Type: application/json; charset=utf-8');
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $ok = attempt_admin_verify((string)($_POST['password'] ?? ''));
-    echo json_encode(['ok' => $ok, 'error' => $ok ? '' : '管理员密码不正确'], JSON_UNESCAPED_UNICODE);
-    exit;
-}
 $redirect = (string)($_GET['redirect'] ?? 'glwz.php');
 if (!preg_match('/^[a-z0-9_]+\.php(\?[a-zA-Z0-9_=&%\-]+)?$/i', $redirect)) {
     $redirect = 'glwz.php';
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $ok = attempt_admin_verify((string)($_POST['password'] ?? ''));
+    $isAjax = (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest')
+        || (strpos((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') !== false);
+    if ($isAjax) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => $ok, 'error' => $ok ? '' : '管理员密码不正确'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($ok) {
+        redirect($redirect);
+    }
+    redirect('admin_verify.php?redirect=' . rawurlencode($redirect) . '&error=1');
 }
 $pageTitle = '管理员验证';
 $layout = 'public';
