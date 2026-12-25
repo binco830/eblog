@@ -23,8 +23,15 @@ RUN docker-php-ext-configure gd \
         --with-freetype \
     && docker-php-ext-install -j"$(nproc)" gd
 
-RUN docker-php-ext-install -j"$(nproc)" \
-        pdo_sqlite sqlite3 zip exif mbstring
+# 官方 php:8.2 镜像已静态编译 mbstring / pdo_sqlite / sqlite3，
+# 重复安装会失败；这里只补装缺失的 zip、exif，并逐个检测
+RUN set -eux; \
+    for ext in zip exif; do \
+        if ! php -m | grep -qi "^${ext}$"; then \
+            docker-php-ext-install -j"$(nproc)" "$ext"; \
+        fi; \
+    done; \
+    php -m | grep -Ei '^(gd|zip|exif|mbstring|pdo_sqlite|sqlite3)$'
 
 # 与 phpstudy 环境对齐的 PHP 参数
 RUN { \
