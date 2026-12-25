@@ -1,18 +1,30 @@
 # e家记 V4.0.202612 —— 轻量自托管家庭图文记忆册
 FROM php:8.2-apache-bookworm
 
+ENV DEBIAN_FRONTEND=noninteractive
+
 # GD（JPEG/PNG/WebP/FreeType）、Zip、SQLite 所需依赖
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# pkg-config 必装：GD 的 configure 靠它探测 libjpeg / libwebp / freetype2
+RUN apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=60 update \
+    && apt-get install -y --no-install-recommends \
+        pkg-config \
         libjpeg62-turbo-dev \
         libpng-dev \
         libwebp-dev \
         libfreetype6-dev \
         libsqlite3-dev \
         libzip-dev \
-    && docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype \
-    && docker-php-ext-install -j"$(nproc)" \
-        gd pdo_sqlite sqlite3 zip exif mbstring \
     && rm -rf /var/lib/apt/lists/*
+
+# 单独配置并编译 GD，便于定位每一步
+RUN docker-php-ext-configure gd \
+        --with-jpeg \
+        --with-webp \
+        --with-freetype \
+    && docker-php-ext-install -j"$(nproc)" gd
+
+RUN docker-php-ext-install -j"$(nproc)" \
+        pdo_sqlite sqlite3 zip exif mbstring
 
 # 与 phpstudy 环境对齐的 PHP 参数
 RUN { \
