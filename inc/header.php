@@ -37,7 +37,7 @@ $currentUrl = $selfName . (!empty($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QU
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title><?= h($pageTitle !== '' ? $pageTitle . ' - ' . $siteName : $siteName) ?></title>
-<link rel="stylesheet" href="assets/style.css?v=20261225k">
+<link rel="stylesheet" href="assets/style.css?v=20261225m">
 </head>
 <body>
 <header class="site-header">

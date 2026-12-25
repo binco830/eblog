@@ -59,6 +59,6 @@ $layout = isset($layout) ? (string)$layout : 'public';
     </div>
 </div>
 
-<script src="assets/app.js?v=20261225k"></script>
+<script src="assets/app.js?v=20261225m"></script>
 </body>
 </html>

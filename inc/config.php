@@ -6,7 +6,7 @@
 declare(strict_types=1);
 
 define('EBLOG_SITE_NAME', 'e家记');
-define('EBLOG_VERSION', 'V4.0.202612');
+define('EBLOG_VERSION', 'V5.0.202612');
 define('EBLOG_ROOT', dirname(__DIR__));
 define('EBLOG_DATA', EBLOG_ROOT . DIRECTORY_SEPARATOR . 'data');
 define('EBLOG_DB', EBLOG_DATA . DIRECTORY_SEPARATOR . 'eblog.sqlite');
