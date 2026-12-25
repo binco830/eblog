@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2c3e50"/>
+      <stop offset="1" stop-color="#1c2530"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="240" fill="url(#bg)"/>
+  <rect x="12" y="12" width="296" height="216" rx="6" fill="none" stroke="#4a6178" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <circle cx="160" cy="108" r="34" fill="#c0392b" opacity="0.92"/>
+  <circle cx="160" cy="108" r="34" fill="none" stroke="#f5d7c9" stroke-width="2"/>
+  <path d="M150 90 L180 108 L150 126 Z" fill="#ffffff"/>
+  <text x="160" y="178" text-anchor="middle" fill="#dce5ee" font-family="Microsoft YaHei, sans-serif" font-size="14" letter-spacing="2">家庭视频</text>
+</svg>

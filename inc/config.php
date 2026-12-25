@@ -1,0 +1,46 @@
+<?php
+/**
+ * e家记 基础配置
+ * 开发团队：e家科技
+ */
+declare(strict_types=1);
+
+define('EBLOG_SITE_NAME', 'e家记');
+define('EBLOG_VERSION', 'V4.0.202612');
+define('EBLOG_ROOT', dirname(__DIR__));
+define('EBLOG_DATA', EBLOG_ROOT . DIRECTORY_SEPARATOR . 'data');
+define('EBLOG_DB', EBLOG_DATA . DIRECTORY_SEPARATOR . 'eblog.sqlite');
+define('EBLOG_PHOTO', EBLOG_ROOT . DIRECTORY_SEPARATOR . 'photo');
+define('EBLOG_MAX_IMAGE_BYTES', 5 * 1024 * 1024); // 超过 5MB 的静态图片压缩到约原体积的 70%
+define('EBLOG_MAX_UPLOAD_BYTES', 25 * 1024 * 1024); // 单张图片原始文件上限
+define('EBLOG_MAX_VIDEO_BYTES', 100 * 1024 * 1024); // 单个视频文件上限
+
+date_default_timezone_set('Asia/Shanghai');
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+/**
+ * 全站登录门禁：e家记为私密空间，未登录不允许访问任何内容页（含 index.php）
+ * 仅登录页、管理员复核接口、退出接口放行；CLI 测试脚本不受影响
+ */
+if (PHP_SAPI !== 'cli') {
+    $eblogPublicScripts = ['login.php', 'admin_verify.php', 'logout.php'];
+    $eblogSelf = basename($_SERVER['SCRIPT_NAME'] ?? 'index.php');
+    if (!in_array($eblogSelf, $eblogPublicScripts, true) && empty($_SESSION['eblog_login'])) {
+        $eblogTarget = $eblogSelf . (!empty($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '');
+        if (!headers_sent()) {
+            header('Location: login.php?redirect=' . rawurlencode($eblogTarget));
+        }
+        echo '<meta http-equiv="refresh" content="0;url=login.php?redirect=' . rawurlencode($eblogTarget) . '">';
+        exit;
+    }
+}
+
+if (!is_dir(EBLOG_DATA)) {
+    @mkdir(EBLOG_DATA, 0755, true);
+}
+if (!is_dir(EBLOG_PHOTO)) {
+    @mkdir(EBLOG_PHOTO, 0755, true);
+}
