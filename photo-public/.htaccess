@@ -1,0 +1,8 @@
+# 公开照片目录允许浏览器直接读取图片/视频，但禁止列目录与执行脚本
+Options -Indexes
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<FilesMatch "\.(php|phtml|phar|cgi|pl|sh)$">
+    Require all denied
+</FilesMatch>
