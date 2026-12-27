@@ -1,0 +1,17 @@
+# 个人数据与照片绝不提交到公开仓库
+/data/*
+!/data/.htaccess
+/photo-public/*
+!/photo-public/.htaccess
+/photo-private/*
+!/photo-private/.htaccess
+
+# 本地环境、备份与临时文件
+.env
+*.zip
+*.log
+photo-public/_tmp/
+photo-private/_tmp/
+_tmp_recover/
+.DS_Store
+Thumbs.db
