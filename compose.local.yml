@@ -4,7 +4,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: eblog:v7.0.202612
+    image: eblog:v8.1
     container_name: eblog
     restart: unless-stopped
     ports:

@@ -14,9 +14,8 @@ $navActive = isset($navActive) ? (string)$navActive : '';
 $siteName = EBLOG_SITE_NAME;
 $navItems = [
     'home'   => ['首页', 'index.php'],
-    'search' => ['搜索', 'search.php'],
     'add'    => ['撰写文章', 'add.php'],
-    'manage' => ['管理', 'glwz.php'],
+    'manage' => ['管理', 'gl.php'],
     'archive'=> ['归档', 'archive.php'],
     'about'  => ['关于', 'about.php'],
 ];
@@ -25,7 +24,7 @@ $userMenu = [
     ['撰写文章', 'add.php', 'menu-add'],
     ['草稿箱', 'drafts.php', 'menu-drafts'],
     ['管理栏目', 'gllm.php', 'menu-cats'],
-    ['用户信息', 'userinfo.php', 'menu-user'],
+    ['我的账号', 'userinfo.php', 'menu-user'],
 ];
 $adminOnlyMenu = [
     ['管理评论', 'glpl.php', 'menu-comments'],
@@ -42,7 +41,7 @@ $currentUrl = $selfName . (!empty($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QU
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title><?= h($pageTitle !== '' ? $pageTitle . ' - ' . $siteName : $siteName) ?></title>
-<link rel="stylesheet" href="assets/style.css?v=20261227b">
+<link rel="stylesheet" href="assets/style.css?v=<?= (int)@filemtime(__DIR__ . '/../assets/style.css') ?>">
 </head>
 <body>
 <header class="site-header">
@@ -61,7 +60,7 @@ $currentUrl = $selfName . (!empty($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QU
         </a>
         <div class="header-account">
             <?php if (is_logged_in()): ?>
-                <span class="account-name"><?= h(current_nickname()) ?></span>
+                <a href="userinfo.php" class="account-name" title="我的账号"><?= h(current_nickname()) ?></a>
                 <span class="account-username">【<?= h((string)(current_user()['username'] ?? '')) ?>】</span>
                 <span class="account-badge"><?= is_admin() ? '管理员' : '家庭成员' ?></span>
                 <a href="logout.php" class="account-link">退出</a>

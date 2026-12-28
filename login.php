@@ -49,10 +49,9 @@ $redirect = (string)($_GET['redirect'] ?? '');
             </div>
             <button type="submit" class="btn btn-primary">登录</button>
         </form>
+        <div class="login-version"><?= h(EBLOG_VERSION) ?></div>
         <?php if (user_count() === 0 || allow_register()): ?>
         <div class="login-tip"><a href="register.php">还没有账号？立即注册</a></div>
-        <?php else: ?>
-        <div class="login-tip">当前未开放注册，请联系管理员开通账号</div>
         <?php endif; ?>
     </div>
 </div>

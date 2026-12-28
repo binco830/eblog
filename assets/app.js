@@ -93,22 +93,7 @@
       info.hidden = !info.textContent;
     }
     var msg = $('#lightbox-msg');
-    if (msg) {
-      var base = opt.mediaType === 'video'
-        ? '视频可直接在灯箱中播放'
-        : (opt.animated ? '动图已保留原始动画效果'
-          : (original ? '当前显示原图（完整画质）' : '页面显示浏览预览图'));
-      if (opt.mediaType !== 'video' && opt.orig && opt.view && opt.orig !== opt.view && !original) {
-        base += /\.hei[cf](?:\?|$)/i.test(opt.orig)
-          ? '，HEIC 原图已保留，可点击「下载 HEIC 原图」保存'
-          : '，点击「查看原图」在灯箱中加载原图';
-      }
-      if (opt.mediaType !== 'video' && window.innerWidth > 860) {
-        base += ' · 滚轮缩放，放大后拖动查看';
-      }
-      if (opt.takenAt) base += ' · 拍摄时间：' + opt.takenAt;
-      msg.textContent = opt.note || base;
-    }
+    if (msg) msg.textContent = '';
     var origBtn = $('#lightbox-original');
     var isHeicOrig = /\.hei[cf](?:\?|$)/i.test(opt.orig || '');
     if (origBtn) {
@@ -401,7 +386,7 @@
         .then(function (r) { return r.json(); })
         .then(function (data) {
           deleteBtn.disabled = false;
-          if (!data.ok) { $('#lightbox-msg').textContent = data.error || '删除失败'; return; }
+          if (!data.ok) { alert(data.error || '删除失败'); return; }
           var item = document.querySelector('.photo-item[data-attach-id="' + currentAttachId + '"]');
           if (item) {
             if (window.EblogCoverPicker) window.EblogCoverPicker.remove(item.getAttribute('data-orig') || '');
@@ -409,7 +394,7 @@
           }
           closeLightbox();
         })
-        .catch(function () { deleteBtn.disabled = false; $('#lightbox-msg').textContent = '网络错误，请重试'; });
+        .catch(function () { deleteBtn.disabled = false; alert('网络错误，请重试'); });
     });
   }
 
@@ -423,6 +408,19 @@
     if (bps >= 1048576) return (bps / 1048576).toFixed(1) + ' MB/s';
     if (bps >= 1024) return (bps / 1024).toFixed(0) + ' KB/s';
     return Math.max(0, bps).toFixed(0) + ' B/s';
+  }
+  function showToast(msg) {
+    var t = $('#eb-toast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'eb-toast';
+      t.className = 'eb-toast';
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.hidden = false;
+    if (t._timer) clearTimeout(t._timer);
+    t._timer = setTimeout(function () { t.hidden = true; }, 3000);
   }
   function getUploadHud() {
     var hud = $('#eb-upload-hud');
@@ -491,6 +489,7 @@
     var hud = getUploadHud();
     var titleEl = $('.uh-title', hud), pctEl = $('.uh-pct', hud), fillEl = $('.uh-fill', hud);
     var speedEl = $('.uh-speed', hud), bytesEl = $('.uh-bytes', hud);
+    hud.classList.remove('processing', 'done');
     titleEl.textContent = '正在上传 ' + files.length + ' 张图片';
     pctEl.textContent = '0%';
     fillEl.style.width = '0%';
@@ -500,20 +499,22 @@
     if (statusEl) statusEl.textContent = '正在上传 ' + files.length + ' 张图片…';
 
     var hideTimer = null;
-    function hideHud() {
+    function hideHud(delay) {
       if (hideTimer) clearTimeout(hideTimer);
-      hideTimer = setTimeout(function () { hud.hidden = true; }, 500);
+      hideTimer = setTimeout(function () { hud.hidden = true; }, delay || 500);
     }
     xhrUpload(fd, function (p) {
       if (p.done) {
-        fillEl.style.width = '100%';
-        pctEl.textContent = '100%';
-        speedEl.textContent = '服务器处理中…';
+        // 网络发送完毕不等于处理完成：停在 90% 并提示服务端正在处理
+        fillEl.style.width = '90%';
+        pctEl.textContent = '处理中';
+        speedEl.textContent = '上传完毕，服务器正在保存并生成缩略图…';
         bytesEl.textContent = fmtSize(totalBytes) + ' / ' + fmtSize(totalBytes);
-        if (statusEl) statusEl.textContent = '正在处理图片…';
+        hud.classList.add('processing');
+        if (statusEl) statusEl.textContent = '上传完毕，正在处理图片…';
         return;
       }
-      var pct = p.computable ? p.pct : 0;
+      var pct = p.computable ? Math.min(90, Math.round(p.pct * 0.9)) : 0;
       fillEl.style.width = pct + '%';
       pctEl.textContent = p.computable ? pct + '%' : '上传中';
       speedEl.textContent = p.speed > 0 ? fmtSpeed(p.speed) : '测量中…';
@@ -525,17 +526,46 @@
         catch (e) { throw new Error('服务器返回异常：' + txt.slice(0, 160)); }
       })
       .then(function (data) {
-        hideHud();
-        if (statusEl) statusEl.textContent = '';
-        if (data && data.ok === false && data.error) { alert(data.error); return; }
+        hud.classList.remove('processing');
+        if (data && data.ok === false && data.error) {
+          hideHud(1500);
+          speedEl.textContent = '处理失败';
+          if (statusEl) statusEl.textContent = '';
+          alert(data.error);
+          return;
+        }
         var ok = (data.results || []).filter(function (x) { return !x.error; });
         var errs = (data.results || []).filter(function (x) { return !!x.error; });
         if (errs.length) alert(errs.map(function (x) { return x.error; }).join('\n'));
-        if (ok.length && typeof onDone === 'function') onDone(ok);
-        if (!ok.length && !errs.length) alert('没有可上传的图片');
+        if (ok.length) {
+          var doneMsg = ok.length + ' 张图片上传完成';
+          hud.classList.add('done');
+          fillEl.style.width = '100%';
+          pctEl.textContent = '100%';
+          titleEl.textContent = '✓ ' + doneMsg;
+          speedEl.textContent = '已完成';
+          showToast('✓ ' + doneMsg);
+          if (statusEl) statusEl.textContent = doneMsg;
+          hideHud(2200);
+          if (typeof onDone === 'function') {
+            var group = statusEl && statusEl.closest('[data-upload-group]');
+            if (group && group.getAttribute('data-on-upload') === 'reload') {
+              try { sessionStorage.setItem('eblog_upload_notice', doneMsg); } catch (e) {}
+              setTimeout(function () { location.reload(); }, 900);
+            } else {
+              onDone(ok);
+            }
+          }
+        } else {
+          hideHud(1500);
+          if (statusEl) statusEl.textContent = '';
+          alert('没有可上传的图片');
+        }
       })
       .catch(function (e) {
-        hideHud();
+        hud.classList.remove('processing');
+        hideHud(1500);
+        speedEl.textContent = '上传失败';
         if (statusEl) statusEl.textContent = '';
         alert('上传失败：' + (e && e.message ? e.message : '请检查网络或 PHP 上传配置'));
       });
@@ -681,7 +711,7 @@
     '#3498db','#2c6fa8','#9b59b6','#e84393','#795548','#ffffff','#000000','#7f8c8d','#ff99cc'];
 
   function closePopups(except) {
-    $$('.emoji-panel, .color-pop').forEach(function (p) {
+    $$('.emoji-panel, .color-pop, .table-picker, .shape-panel').forEach(function (p) {
       if (p !== except) p.hidden = true;
     });
   }
@@ -962,6 +992,96 @@
       }
       document.execCommand(cmd, false, val);
       saveRange(el);
+    });
+  });
+
+  /* 插入表格与形状 */
+  var SHAPE_ITEMS = [
+    { name: '矩形', html: '<span style="display:inline-block; width:90px; height:50px; background-color:#ff6b6b; border-radius:6px; margin:6px 4px; vertical-align:middle;"></span>' },
+    { name: '圆形', html: '<span style="display:inline-block; width:64px; height:64px; background-color:#7fcfc3; border-radius:50%; margin:6px 4px; vertical-align:middle;"></span>' },
+    { name: '三角形', html: '<span style="font-size:48px; color:#f6b93b; line-height:1; margin:6px 4px; vertical-align:middle;">▲</span>' },
+    { name: '五角星', html: '<span style="font-size:48px; color:#f6b93b; line-height:1; margin:6px 4px; vertical-align:middle;">★</span>' },
+    { name: '心形', html: '<span style="font-size:48px; color:#e74c3c; line-height:1; margin:6px 4px; vertical-align:middle;">♥</span>' },
+    { name: '菱形', html: '<span style="font-size:48px; color:#9b59b6; line-height:1; margin:6px 4px; vertical-align:middle;">◆</span>' },
+    { name: '箭头', html: '<span style="font-size:44px; color:#2c6fa8; line-height:1; margin:6px 4px; vertical-align:middle;">➜</span>' },
+    { name: '圆角标签', html: '<span style="display:inline-block; padding:6px 16px; background-color:#eef4fa; border:1px solid #b8cfe3; border-radius:16px; color:#2c6fa8; margin:6px 4px;">标签</span>' }
+  ];
+  function insertEditorHtml(html) {
+    var el = $('#editor-area') || currentEditable();
+    if (!el) return;
+    restoreRange(el);
+    document.execCommand('insertHTML', false, html);
+    saveRange(el);
+  }
+  function makePickerPanel(cls, title, cols) {
+    var panel = document.createElement('div');
+    panel.className = cls;
+    panel.hidden = true;
+    var head = document.createElement('div');
+    head.className = 'picker-title';
+    head.textContent = title;
+    panel.appendChild(head);
+    var grid = document.createElement('div');
+    grid.className = 'picker-grid';
+    grid.style.gridTemplateColumns = 'repeat(' + cols + ',1fr)';
+    panel.appendChild(grid);
+    return { panel: panel, grid: grid };
+  }
+  $$('[data-insert-table]').forEach(function (btn) {
+    btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    var wrap = btn.closest('.emoji-wrap');
+    if (!wrap) return;
+    var picker = makePickerPanel('table-picker', '插入表格（行 × 列）', 6);
+    wrap.appendChild(picker.panel);
+    for (var r = 1; r <= 6; r++) {
+      for (var c = 1; c <= 6; c++) {
+        (function (rows, cols) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = rows + '×' + cols;
+          b.title = '插入 ' + rows + ' 行 ' + cols + ' 列表格';
+          b.addEventListener('click', function () {
+            var html = '<table><tbody>';
+            for (var i = 0; i < rows; i++) {
+              html += '<tr>';
+              for (var j = 0; j < cols; j++) html += '<td><br></td>';
+              html += '</tr>';
+            }
+            html += '</tbody></table><p><br></p>';
+            insertEditorHtml(html);
+            picker.panel.hidden = true;
+          });
+          picker.grid.appendChild(b);
+        })(r, c);
+      }
+    }
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      closePopups(picker.panel);
+      picker.panel.hidden = !picker.panel.hidden;
+    });
+  });
+  $$('[data-shape-trigger]').forEach(function (btn) {
+    btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    var wrap = btn.closest('.emoji-wrap');
+    if (!wrap) return;
+    var picker = makePickerPanel('shape-panel', '插入形状', 4);
+    wrap.appendChild(picker.panel);
+    SHAPE_ITEMS.forEach(function (it) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.title = it.name;
+      b.innerHTML = it.html;
+      b.addEventListener('click', function () {
+        insertEditorHtml(it.html);
+        picker.panel.hidden = true;
+      });
+      picker.grid.appendChild(b);
+    });
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      closePopups(picker.panel);
+      picker.panel.hidden = !picker.panel.hidden;
     });
   });
 
@@ -1337,6 +1457,13 @@
   }
 
   function initPage() {
+    try {
+      var notice = sessionStorage.getItem('eblog_upload_notice');
+      if (notice) {
+        sessionStorage.removeItem('eblog_upload_notice');
+        showToast('✓ ' + notice);
+      }
+    } catch (e) {}
     bindDrawer();
     bindUploadGroups();
     bindPhotoThumbs();

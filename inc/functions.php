@@ -151,7 +151,7 @@ function share_scope_label(array $article): string
         $ids = article_share_user_ids((int)$article['id']);
         return '指定账号（' . count($ids) . ' 人）';
     }
-    return $scope === 'private' ? '仅自己' : '所有登录用户';
+    return $scope === 'private' ? '仅自己' : '所有用户';
 }
 
 /** 指定账号能看到哪些分享范围 */

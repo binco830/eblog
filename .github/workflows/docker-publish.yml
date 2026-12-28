@@ -39,6 +39,21 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      - name: Verify version matches inc/config.php
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_NAME" != v* ]]; then
+            echo "Manual dispatch: skip tag check."
+            exit 0
+          fi
+          VER=$(sed -n "s/.*define('EBLOG_VERSION', '\([^']*\)').*/\1/p" inc/config.php)
+          EXPECTED="v${VER#V}"
+          if [ "$GITHUB_REF_NAME" != "$EXPECTED" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match inc/config.php ($EXPECTED)" >&2
+            exit 1
+          fi
+          echo "Version OK: $VER"
+
       - name: Compute image tags
         id: tags
         shell: bash

@@ -1,6 +1,6 @@
 # e家记
 
-轻量自托管家庭图文记忆册 · 当前版本 **V7.0.202612**
+轻量自托管家庭图文记忆册 · 当前版本 **V8.1**
 
 一个给一家人记录旅行与日常的地方：按时间轴整理照片和文字，手机、电脑、NAS 都能随时翻阅。PHP + SQLite 单文件架构，无需独立数据库，一台 NAS 即可长期运行。
 
@@ -9,7 +9,7 @@
 ## 主要功能
 
 - 全站登录门禁与账号体系：注册/登录、昵称与邮箱资料、多管理员、开放注册开关、管理员增删账号
-- 文章分享范围：分享给所有登录用户 / 仅分享给指定账号 / 仅自己可见；严格按分享范围过滤，管理员也不越权查看未分享文章
+- 文章分享范围：分享给所有用户 / 仅分享给指定账号 / 仅自己可见；严格按分享范围过滤，管理员也不越权查看未分享文章
 - 照片分权限存放：`photo-public/` 存全员公开文章的照片包，`photo-private/` 存未公开或指定账号文章的照片包，方便在 NAS 上分别挂载不同权限的存储位置
 - 时间轴首页、栏目分类、搜索、归档、草稿箱
 - 富文本编辑：颜色、字号、对齐、离线表情、粘贴/拖拽上传、图片等比缩放
@@ -67,6 +67,7 @@ docker compose up -d
 - 首位注册账号自动成为管理员并自动关闭开放注册；管理员可在「系统设置」中重新开启
 - 建议开启 VPN 或 NAS 反向代理 + HTTPS 后再对外访问
 - 关于页面与意见反馈邮箱为官方固定内容，不在系统设置中修改
+- NAS 部署、忘记管理员密码及常见问题，见 [NAS 安装与找回密码 FAQ](NAS-FAQ.md)
 
 ## 数据与备份
 
@@ -96,17 +97,32 @@ docker compose -f compose.local.yml up -d --build
 
 环境要求（仅源码构建时需要）：PHP 7.3+ / 8.x，扩展 `pdo_sqlite`、`sqlite3`、`gd`（JPEG/PNG/WebP）、`zip`、`exif`、`mbstring`，上传上限建议 100M、内存 512M、超时 300s。
 
-## 维护者：发布新镜像
+## 维护者：版本维护与发布新镜像
 
-1. **仅需 GitHub 账号即可发布**：打 tag 并推送，Actions 会自动构建 `linux/amd64` + `linux/arm64` 双架构镜像并推送到 GHCR，无需任何额外密钥：
+**版本号只改一处**：`inc/config.php` 中的 `EBLOG_VERSION`（例如 `V8.1`）。登录页、关于页、系统设置、备份说明都实时读取该常量；静态资源缓存串按文件修改时间自动生成，无需手改。改完版本号后运行一次同步脚本，把 README、Dockerfile、`compose.local.yml` 中的版本标记同步过去：
 
 ```bash
-git tag v7.0.202612
-git push origin v7.0.202612
+php tools/sync_version.php
+php tools/sync_version.php --check   # 校验一致（CI 也会检查）
 ```
 
-2. GHCR 镜像默认为私有，首次发布后到 GitHub 仓库右侧 `Packages` → 对应包 → `Package settings` → `Change visibility` → `Public`，别人才能免登录拉取。
-3. **（可选）以后补充 Docker Hub 镜像**：注册 Docker Hub 并建 Access Token，在仓库 `Settings → Secrets and variables → Actions` 添加 `DOCKERHUB_USERNAME` 和 `DOCKERHUB_TOKEN`，再手动运行一次 Actions（或打新 tag），工作流会自动同时推送到 Docker Hub，无需改代码。
+**用 Git 推送替代网页上传**：
+
+```bash
+git add -A
+git commit -m "e家记版本更新"
+git push origin main
+git tag v8.1
+git push origin v8.1
+```
+
+> `.gitignore` 已排除 `data/`、`photo-public/`、`photo-private/` 中的个人数据与照片，只提交程序文件。首次推送若提示凭据，用 GitHub 账号登录授权（或配置 Personal Access Token）即可。
+
+tag 推送后，Actions 会校验 tag 与 `inc/config.php` 版本一致，再自动构建 `linux/amd64` + `linux/arm64` 双架构镜像并推送到 GHCR（标签为 `latest`、去掉 v 的版本号及其主版本号），无需额外密钥。
+
+GHCR 镜像默认为私有，首次发布后到 GitHub 仓库右侧 `Packages` → 对应包 → `Package settings` → `Change visibility` → `Public`，别人才能免登录拉取。
+
+**（可选）补充 Docker Hub 镜像**：注册 Docker Hub 并建 Access Token，在仓库 `Settings → Secrets and variables → Actions` 添加 `DOCKERHUB_USERNAME` 和 `DOCKERHUB_TOKEN`，再手动运行一次 Actions（或打新 tag），工作流会自动同时推送到 Docker Hub，无需改代码。
 
 ## 开源协议
 

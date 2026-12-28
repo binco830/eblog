@@ -20,20 +20,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             (string)($_POST['email'] ?? '')
         );
         if ($result[0]) {
-            $msg = '用户信息已保存。';
+            $msg = '我的账号信息已保存。';
         } else {
             $err = $result[1];
         }
     }
 }
 $u = current_user();
-$pageTitle = '用户信息';
+$pageTitle = '我的账号';
 $navActive = 'manage';
 $layout = 'admin';
 ?>
 <?php require __DIR__ . '/inc/header.php'; ?>
 <div class="panel">
-    <h2 class="panel-title">用户信息</h2>
+    <h2 class="panel-title">我的账号</h2>
     <p class="help-text">修改昵称后，你在文章、评论和照片上的署名会同步更新。</p>
     <?php if ($msg): ?><div class="alert alert-success"><?= h($msg) ?></div><?php endif; ?>
     <?php if ($err): ?><div class="alert alert-error"><?= h($err) ?></div><?php endif; ?>

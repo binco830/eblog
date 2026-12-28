@@ -121,7 +121,7 @@ $sideArticles = array_slice($allVisible, 0, 20);
                 <article class="article-card">
                     <div class="article-cover">
                         <?php if ($cover && is_file(abs_from_rel($cover))): ?>
-                            <img src="<?= h(article_cover_url($a)) ?>" alt="<?= h($a['title']) ?>" loading="lazy">
+                            <a href="show.php?id=<?= (int)$a['id'] ?>" class="cover-link" title="<?= h($a['title']) ?>"><img src="<?= h(article_cover_url($a)) ?>" alt="<?= h($a['title']) ?>" loading="lazy"></a>
                         <?php else: ?>
                             <span class="no-cover">暂无封面</span>
                         <?php endif; ?>

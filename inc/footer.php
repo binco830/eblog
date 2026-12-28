@@ -44,6 +44,6 @@ $layout = isset($layout) ? (string)$layout : 'public';
     </div>
 </div>
 
-<script src="assets/app.js?v=20261227a"></script>
+<script src="assets/app.js?v=<?= (int)@filemtime(__DIR__ . '/../assets/app.js') ?>"></script>
 </body>
 </html>

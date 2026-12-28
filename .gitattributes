@@ -1,0 +1,2 @@
+# 全仓库统一 LF 换行，避免 Docker / shell 脚本在 Windows 检出为 CRLF
+* text=auto eol=lf
