@@ -73,12 +73,10 @@ foreach ($attachments as $att) {
             <div class="form-group">
                 <label>作者</label>
                 <input class="form-control" value="<?= h(article_author_name($article)) ?>" readonly>
-                <div class="help-text">作者与账号绑定，改昵称后全站署名同步更新。</div>
             </div>
             <div class="form-group">
                 <label for="publish_date">发布日期</label>
                 <input class="form-control" type="date" id="publish_date" name="publish_date" value="<?= h(substr($article['published_at'] !== '' ? $article['published_at'] : $article['created_at'], 0, 10)) ?>">
-                <div class="help-text">修改标题或日期时，图片文件夹会同步重命名。</div>
             </div>
         </div>
 
@@ -137,7 +135,6 @@ foreach ($attachments as $att) {
                 <span class="size-readout" id="img-size-readout"></span>
             </div>
             <textarea name="content" id="content-input" hidden></textarea>
-            <div class="help-text">可用工具栏「添加图片」、Ctrl+V 粘贴截图，或把图片拖入正文；点击图片后拖右下角蓝色方块可等比调整大小。</div>
         </div>
 
         <div class="form-group">
@@ -154,7 +151,6 @@ foreach ($attachments as $att) {
                             <span class="help-text" data-upload-status></span>
                         </span>
                     </div>
-                    <div class="help-text">默认以最先上传的第一张图片为封面；点击下方任意已上传图片可改选封面。有图片时保存必有封面，动图设为封面也会保持动画。</div>
                     <div class="cover-thumbs" id="cover-thumbs"></div>
                 </div>
             </div>
@@ -217,7 +213,7 @@ foreach ($attachments as $att) {
                     <img src="<?= h($thumbSrc) ?>" alt="<?= h($att['filename']) ?>" loading="lazy">
                     <?php if ($isVideo): ?><span class="video-badge">▶ 视频</span><?php endif; ?>
                     <?php if (!empty($att['animated'])): ?><span class="cover-gif">动图</span><?php endif; ?>
-                    <div class="photo-cap"><?= h($att['filename']) ?> · <?= h(attachment_uploader_name($att)) ?></div>
+                    <div class="photo-cap"><span class="photo-name" title="<?= h($att['filename']) ?>"><?= h($att['filename']) ?></span><span class="photo-uploader">上传者：<?= h(attachment_uploader_name($att)) ?></span></div>
                     <?php if ($canDel): ?><button type="button" class="photo-del" title="删除">&times;</button><?php endif; ?>
                 </div>
             <?php endforeach; ?>

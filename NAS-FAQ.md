@@ -21,6 +21,7 @@ services:
       - ./data:/var/www/html/data
       - ./photo-public:/var/www/html/photo-public
       - ./photo-private:/var/www/html/photo-private
+      - ./photo-cache:/var/www/html/photo-cache
 ```
 
 3. 图形界面启动：
@@ -31,7 +32,8 @@ services:
 
 4. 浏览器打开 `http://NAS的IP:8088`，**首位注册账号自动成为管理员**，并自动关闭开放注册。
 
-> 三个挂载分别存数据库、全员公开照片、私有照片，与程序镜像完全分离。容器首次启动会自动调整目录属主权限，一般无需手动 `chown`。
+> 四个挂载分别存数据库、全员公开照片、私有照片、派生图缓存（浏览图/缩略图），与程序镜像完全分离。容器首次启动会自动调整目录属主权限，一般无需手动 `chown`。
+> **从 V8.1 升级到 V8.5 时，请在 compose.yml 里新增 `./photo-cache:/var/www/html/photo-cache` 这一行**，否则重启后缓存会写在容器内部，重建容器时丢失（原图与数据库不受影响）。
 
 ## 二、忘记管理员密码怎么办
 
@@ -65,16 +67,19 @@ docker exec -it eblog php tools/reset_password.php admin 新密码
 把 `ports` 里的 `8088:80` 改为 `8089:80`（或其他未占用端口），再重新部署。
 
 **Q：为什么不能把整个 NAS 目录挂载到 `/var/www/html`？**
-那样会用宿主机空目录覆盖容器里的程序代码，导致打不开页面。只挂载 `data`、`photo-public`、`photo-private` 三个目录。
+那样会用宿主机空目录覆盖容器里的程序代码，导致打不开页面。只挂载 `data`、`photo-public`、`photo-private`、`photo-cache` 四个目录。
 
 **Q：升级镜像会丢失文章和照片吗？**
-不会。数据都在上述三个挂载目录里，升级只需 `docker compose pull && docker compose up -d`。
+不会。数据都在上述四个挂载目录里，升级只需 `docker compose pull && docker compose up -d`（V8.5 起记得补上 `photo-cache` 挂载）。
 
 **Q：怎么查看当前版本号？**
-登录页登录按钮下方、关于页、系统设置页都显示当前版本（统一读取 `inc/config.php` 的 `EBLOG_VERSION`）。
+登录页登录按钮下方、关于页都显示当前版本（统一读取 `inc/config.php` 的 `EBLOG_VERSION`）。
 
 **Q：怎么备份最稳妥？**
-网页管理菜单的「一键备份」可下载完整包；更推荐在 NAS 上设定时任务，把 `data`、`photo-public`、`photo-private` 打包同步到另一块硬盘或云盘，保留最近 3～5 份。SQLite 为 WAL 模式，直接拷贝运行中的 `eblog.sqlite` 时需连同同目录 `-wal` / `-shm` 一起拷，或先停容器再拷。
+网页管理菜单的「一键备份」可下载完整包；更推荐在 NAS 上设定时任务，把 `data`、`photo-public`、`photo-private`、`photo-cache` 打包同步到另一块硬盘或云盘，保留最近 3～5 份。SQLite 为 WAL 模式，直接拷贝运行中的 `eblog.sqlite` 时需连同同目录 `-wal` / `-shm` 一起拷，或先停容器再拷。
+
+**Q：怎么把照片传给不在 NAS 上的家人？**
+管理首页或照片墙点「导出离线相册」，会生成包含静态 HTML 与原图的 ZIP；解压后双击 `index.html` 即可离线浏览，按年份筛选、点击大图查看，整包发给家人即可长期保存。
 
 **Q：照片上传失败？**
 检查 `docker/apache-eblog.conf` 中 `post_max_size` / `upload_max_filesize`（单张原图上限 25MB、视频 100MB），以及 NAS 目录是否可写；HEIC 转换依赖容器内 `libheif-examples`，使用官方镜像已内置。

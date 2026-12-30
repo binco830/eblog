@@ -57,8 +57,8 @@ $addDir = function (string $abs, string $prefix) use (&$addDir, $zip, &$photoCou
         }
     }
 };
-// 备份公开/私有全部正式图片目录（含 _derived 缩略图缓存）；跳过 _tmp 未发布临时目录
-foreach (photo_root_rels() as $rootRel) {
+// 备份公开/私有全部正式相片目录与独立派生图缓存；跳过 _tmp 未发布临时目录
+foreach (array_merge(photo_root_rels(), derived_root_rels()) as $rootRel) {
     $rootAbs = EBLOG_ROOT . DIRECTORY_SEPARATOR . $rootRel;
     if (!is_dir($rootAbs)) {
         continue;
@@ -84,7 +84,7 @@ $readme = EBLOG_SITE_NAME . ' 完整备份' . "\r\n"
     . '文章数量：' . $articleCount . ' 篇' . "\r\n"
     . '图片文件：' . $photoCount . ' 个' . "\r\n"
     . "\r\n"
-    . '恢复方法：将压缩包内 data/eblog.sqlite 与 photo-public/、photo-private/ 目录覆盖回站点根目录对应位置即可。' . "\r\n"
+    . '恢复方法：将压缩包内 data/eblog.sqlite 与 photo-public/、photo-private/、photo-cache/ 目录覆盖回站点根目录对应位置即可。' . "\r\n"
     . '提示：恢复前请先停止 Web 服务，并保留一份现有数据以防覆盖。' . "\r\n";
 $zip->addFromString('备份说明.txt', $readme);
 $zip->close();

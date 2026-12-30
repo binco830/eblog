@@ -908,6 +908,37 @@
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
   });
+  /* 手机端触摸拖拽缩放（与鼠标共用 setImageWidth） */
+  resizeHandle.addEventListener('touchstart', function (e) {
+    if (!selectedImg || !e.touches.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var img = selectedImg;
+    var startX = e.touches[0].clientX;
+    var startW = img.getBoundingClientRect().width;
+    var onTouchMove = function (ev) {
+      if (!ev.touches.length) return;
+      ev.preventDefault();
+      setImageWidth(img, startW + (ev.touches[0].clientX - startX));
+    };
+    var onTouchEnd = function () {
+      document.removeEventListener('touchmove', onTouchMove);
+      document.removeEventListener('touchend', onTouchEnd);
+      document.removeEventListener('touchcancel', onTouchEnd);
+      positionHandle();
+      saveRange($('#editor-area'));
+    };
+    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    document.addEventListener('touchend', onTouchEnd);
+    document.addEventListener('touchcancel', onTouchEnd);
+  }, { passive: false });
+  var editorHost = $('#editor-area');
+  if (editorHost) {
+    editorHost.addEventListener('touchstart', function (e) {
+      var img = e.target && e.target.closest ? e.target.closest('img') : null;
+      if (img) selectImage(img);
+    }, { passive: true });
+  }
   $$('[data-img-size]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       if (!selectedImg) return;
@@ -1289,7 +1320,7 @@
         div.innerHTML = '<img src="' + thumb + '" alt="' + (it.name || '').replace(/"/g, '&quot;') + '" loading="lazy">' +
           (isVideo ? '<span class="video-badge">▶ 视频</span>' : '') +
           (it.animated ? '<span class="cover-gif">动图</span>' : '') +
-          '<div class="photo-cap">' + (it.name || '').replace(/</g, '&lt;') + ' · ' + (cfg.nickname || '家庭成员').replace(/</g, '&lt;') + '</div>' +
+          '<div class="photo-cap"><span class="photo-name" title="' + (it.name || '').replace(/"/g, '&quot;') + '">' + (it.name || '').replace(/</g, '&lt;') + '</span><span class="photo-uploader">上传者：' + (cfg.nickname || '家庭成员').replace(/</g, '&lt;') + '</span></div>' +
           '<button type="button" class="photo-del" title="删除">&times;</button>';
         grid.appendChild(div);
       });
@@ -1456,6 +1487,59 @@
     });
   }
 
+  /* 人物 / 地点 / 标签编辑弹窗（文章详情页） */
+  function bindTagModal() {
+    var modal = $('#tag-modal');
+    if (!modal) return;
+    var form = $('#tag-modal-form');
+    var msg = $('#tag-modal-msg');
+    function close() { modal.hidden = true; if (msg) msg.textContent = ''; }
+    $$('[data-tag-close]', modal).forEach(function (el) {
+      el.addEventListener('click', close);
+    });
+    $$('[data-tag-edit]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var articleId = btn.getAttribute('data-article-id') || '0';
+        var attachId = btn.getAttribute('data-attachment-id') || '0';
+        var data = (window.EblogArticleTags || {})[attachId] || {};
+        $('#tag-article-id').value = articleId;
+        $('#tag-attachment-id').value = attachId;
+        $('#tag-persons').value = data.person || '';
+        $('#tag-places').value = data.place || '';
+        $('#tag-tags').value = data.tag || '';
+        $('#tag-modal-title').textContent = attachId === '0' ? '设置文章标签（应用于全部照片）' : '设置这张照片的标签';
+        if (msg) msg.textContent = '';
+        modal.hidden = false;
+      });
+    });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var fd = new FormData(form);
+      fetch('tag_save.php', { method: 'POST', body: fd, credentials: 'same-origin' })
+        .then(function (r) {
+          var ct = r.headers.get('content-type') || '';
+          if (r.ok && ct.indexOf('json') !== -1) return r.json();
+          return r.text().then(function (t) {
+            var detail = t.indexOf('Fatal error') !== -1 ? '：服务端执行出错' : '';
+            throw new Error('保存失败（HTTP ' + r.status + '）' + detail);
+          });
+        })
+        .then(function (data) {
+          if (data.ok) {
+            if (msg) msg.textContent = '标签已保存，正在刷新…';
+            location.reload();
+          } else if (msg) {
+            msg.textContent = data.error || '保存失败';
+          }
+        })
+        .catch(function (err) {
+          if (msg) msg.textContent = (err && err.message) ? err.message : '网络错误，保存失败';
+        });
+    });
+  }
+
   function initPage() {
     try {
       var notice = sessionStorage.getItem('eblog_upload_notice');
@@ -1471,6 +1555,7 @@
     bindDeleteArticle();
     bindEditorPaste();
     bindEditorDrop();
+    bindTagModal();
     // 修正缩放手柄定位方式
     resizeHandle.style.position = 'fixed';
   }

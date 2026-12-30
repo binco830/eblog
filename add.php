@@ -60,7 +60,6 @@ foreach (($_SESSION['eblog_pending_uploads'] ?? []) as $item) {
             <div class="form-group">
                 <label>作者</label>
                 <input class="form-control" value="<?= h(current_nickname()) ?>" readonly>
-                <div class="help-text">默认使用当前登录账号的昵称，改昵称后全站署名同步更新。</div>
             </div>
             <div class="form-group">
                 <label for="publish_date">发布日期</label>
@@ -129,7 +128,6 @@ foreach (($_SESSION['eblog_pending_uploads'] ?? []) as $item) {
                 <span class="size-readout" id="img-size-readout"></span>
             </div>
             <textarea name="content" id="content-input" hidden></textarea>
-            <div class="help-text">可用工具栏「添加图片」、直接 Ctrl+V 粘贴截图，或把图片/视频拖入正文；点击图片后拖右下角蓝色方块可等比调整大小。支持动图（GIF/动画 WebP）与短视频（mp4/webm/ogg/mov/m4v），5MB 以内的照片原图无损保留，超过 5MB 自动高画质压缩至约原大小的 70%。</div>
         </div>
 
         <div class="form-group">
@@ -146,7 +144,6 @@ foreach (($_SESSION['eblog_pending_uploads'] ?? []) as $item) {
                             <span class="help-text" data-upload-status></span>
                         </span>
                     </div>
-                    <div class="help-text">默认以最先上传的第一张图片为封面；点击下方任意已上传图片可改选封面。有图片时发布必有封面，动图设为封面也会保持动画。</div>
                     <div class="cover-thumbs" id="cover-thumbs"></div>
                 </div>
             </div>

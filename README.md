@@ -1,6 +1,6 @@
 # e家记
 
-轻量自托管家庭图文记忆册 · 当前版本 **V8.1**
+轻量自托管家庭图文记忆册 · 当前版本 **V8.5**
 
 一个给一家人记录旅行与日常的地方：按时间轴整理照片和文字，手机、电脑、NAS 都能随时翻阅。PHP + SQLite 单文件架构，无需独立数据库，一台 NAS 即可长期运行。
 
@@ -10,11 +10,12 @@
 
 - 全站登录门禁与账号体系：注册/登录、昵称与邮箱资料、多管理员、开放注册开关、管理员增删账号
 - 文章分享范围：分享给所有用户 / 仅分享给指定账号 / 仅自己可见；严格按分享范围过滤，管理员也不越权查看未分享文章
-- 照片分权限存放：`photo-public/` 存全员公开文章的照片包，`photo-private/` 存未公开或指定账号文章的照片包，方便在 NAS 上分别挂载不同权限的存储位置
-- 时间轴首页、栏目分类、搜索、归档、草稿箱
+- 照片分权限存放：`photo-public/` 存全员公开文章的照片包，`photo-private/` 存未公开或指定账号文章的照片包；生成的浏览图/缩略图独立放在 `photo-cache/public|private`，不混入原图文件夹
+- 时间轴首页、照片墙（按人物/地点/标签/年份找照片）、栏目分类、搜索、归档、草稿箱
+- 导出离线相册包：把所有可见照片与静态 HTML 打包成 ZIP，解压双击即可离线翻阅，方便传给家人长期保存
 - 富文本编辑：颜色、字号、对齐、离线表情、粘贴/拖拽上传、图片等比缩放
 - 照片保留原文件名 + 3 位随机数，读取 EXIF 拍摄时间排序；5MB 以内原图无损保留，超过 5MB 高画质压缩至约 70%；支持 HEIC/HEIF 预览
-- 自动生成浏览预览图与缩略图；动图原样保留；支持 mp4/webm/mov 等视频（≤100MB）
+- 1MB 以内静态图片直接显示原图，超过 1MB 生成高画质浏览图（2000px / 质量 92）；缩略图提质至 400px / 质量 88；动图原样保留；支持 mp4/webm/mov 等视频（≤100MB）
 - 封面默认首图且可改选；灯箱支持缩略图列、键盘/左右箭头、手机滑动切图与双指缩放、电脑滚轮缩放与拖动、灯箱内直接切换原图、实时显示尺寸与容量
 - 上传进度条与速率显示；一键全站备份、单篇文章照片包下载；手机端悬浮标题栏与抽屉菜单
 
@@ -36,6 +37,7 @@ services:
       - ./data:/var/www/html/data
       - ./photo-public:/var/www/html/photo-public
       - ./photo-private:/var/www/html/photo-private
+      - ./photo-cache:/var/www/html/photo-cache
 ```
 
 > 如需把公开照片与私有照片放在不同硬盘/不同共享目录，只需分别修改 `./photo-public` 和 `./photo-private` 的宿主机路径即可，例如 `- /vol1/1000/public/photo-public:/var/www/html/photo-public`。
@@ -60,7 +62,7 @@ docker compose up -d
 3. 群晖：Container Manager → 项目 → 新增 → 选择该文件夹 → 启动
 4. 绿联：Docker → 项目 → 新建 → 导入 compose 文件 → 启动
 
-容器首次启动会自动修复 `data/`、`photo-public/`、`photo-private/` 的属主权限，适配 NAS 的 UID，一般不需要手动 `chown`。
+容器首次启动会自动修复 `data/`、`photo-public/`、`photo-private/`、`photo-cache/` 的属主权限，适配 NAS 的 UID，一般不需要手动 `chown`。
 
 ## 首次登录与安全提醒
 
@@ -76,11 +78,12 @@ docker compose up -d
 - `data/eblog.sqlite`：文章、分类、账号、评论等全部数据库内容
 - `photo-public/`：全员公开文章的相片包（每篇文章一个以日期与标题命名的文件夹）
 - `photo-private/`：未公开或指定账号文章的相片包（含发布前临时上传区 `_tmp/`）
+- `photo-cache/`：自动生成的浏览图与缩略图缓存，分 `public/` 和 `private/`；删除后系统会在下次访问/上传时重建
 
 升级镜像只需 `docker compose pull && docker compose up -d`，数据不会丢失。
 
 备份方式二选一：
-- 压缩上述目录（`tar -czf eblog-backup.tgz data photo-public photo-private`）
+- 压缩上述目录（`tar -czf eblog-backup.tgz data photo-public photo-private photo-cache`）
 - 或登录网页，点管理菜单的「一键备份」下载完整包
 
 > SQLite 处于 WAL 模式：若直接从运行中的容器拷贝 `eblog.sqlite`，请一并拷走同目录的 `-wal` / `-shm` 文件，或先停容器再拷，避免漏掉最近写入。
@@ -112,11 +115,11 @@ php tools/sync_version.php --check   # 校验一致（CI 也会检查）
 git add -A
 git commit -m "e家记版本更新"
 git push origin main
-git tag v8.1
-git push origin v8.1
+git tag v8.5
+git push origin v8.5
 ```
 
-> `.gitignore` 已排除 `data/`、`photo-public/`、`photo-private/` 中的个人数据与照片，只提交程序文件。首次推送若提示凭据，用 GitHub 账号登录授权（或配置 Personal Access Token）即可。
+> `.gitignore` 已排除 `data/`、`photo-public/`、`photo-private/`、`photo-cache/` 中的个人数据与照片，只提交程序文件。首次推送若提示凭据，用 GitHub 账号登录授权（或配置 Personal Access Token）即可。
 
 tag 推送后，Actions 会校验 tag 与 `inc/config.php` 版本一致，再自动构建 `linux/amd64` + `linux/arm64` 双架构镜像并推送到 GHCR（标签为 `latest`、去掉 v 的版本号及其主版本号），无需额外密钥。
 

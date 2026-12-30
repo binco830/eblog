@@ -1,4 +1,4 @@
-# e家记 V8.1 —— 轻量自托管家庭图文记忆册
+# e家记 V8.5 —— 轻量自托管家庭图文记忆册
 FROM php:8.2-apache-bookworm
 
 ENV DEBIAN_FRONTEND=noninteractive

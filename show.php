@@ -61,12 +61,25 @@ $layout = 'public';
             <span>评论：<?= count($comments) ?>条</span>
             <?php if ($article['status'] === 'draft'): ?><span class="badge badge-draft">草稿预览</span><?php endif; ?>
         </div>
+        <?php $articleTagGroups = entity_tags($id, 0); ?>
+        <?php if (array_filter($articleTagGroups)): ?>
+        <div class="article-tag-line"><span>标签：</span>
+            <?php foreach ($articleTagGroups as $kind => $items): ?>
+                <?php foreach ($items as $it): ?>
+                    <a class="photo-tag-chip" href="photos.php?<?= h($kind) ?>=<?= rawurlencode($it['name']) ?>"><?= h($it['name']) ?></a>
+                <?php endforeach; ?>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
         <div class="article-content"><?= render_article_content($article) ?></div>
 
         <div class="section-title">相册区</div>
         <div class="btn-row" style="margin-top:10px"
              data-upload-group data-article-id="<?= $id ?>" data-mode="album" data-on-upload="album">
             <button type="button" class="btn btn-pink" data-upload-trigger>添加图片</button>
+            <?php if (can_edit_article($article)): ?>
+                <button type="button" class="btn btn-outline" data-tag-edit data-article-id="<?= $id ?>" data-attachment-id="0">🏷 文章标签</button>
+            <?php endif; ?>
             <input type="file" name="images[]" multiple accept="image/*,video/*,.gif,.webp,.heic,.heif,.mp4,.mov,.webm,.m4v,.ogg" class="upload-input" data-upload-input>
             <?php if ($attachments): ?>
                 <a href="download_article.php?id=<?= $id ?>" class="btn btn-outline" title="打包下载本页全部照片和视频">下载本页照片</a>
@@ -98,7 +111,11 @@ $layout = 'public';
                         <img src="<?= h($thumbSrc) ?>" alt="<?= h($att['filename']) ?>" loading="lazy">
                         <?php if ($isVideo): ?><span class="video-badge">▶ 视频</span><?php endif; ?>
                         <?php if (!empty($att['animated'])): ?><span class="cover-gif">动图</span><?php endif; ?>
-                        <div class="photo-cap"><?= h($att['filename']) ?> · <?= h(attachment_uploader_name($att)) ?></div>
+                        <div class="photo-cap"><span class="photo-name" title="<?= h($att['filename']) ?>"><?= h($att['filename']) ?></span><span class="photo-uploader">上传者：<?= h(attachment_uploader_name($att)) ?></span></div>
+                        <?php if (can_edit_article($article)): ?>
+                            <button type="button" class="photo-tag-btn" title="设置人物/地点/标签"
+                                    data-tag-edit data-article-id="<?= $id ?>" data-attachment-id="<?= (int)$att['id'] ?>">🏷</button>
+                        <?php endif; ?>
                         <?php if ($canDel): ?><button type="button" class="photo-del" title="删除">&times;</button><?php endif; ?>
                     </div>
                 <?php endforeach; ?>
@@ -161,6 +178,41 @@ $layout = 'public';
         });
         </script>
     </article>
+
+    <?php
+    $tagMap = [];
+    foreach (array_merge([['id' => 0]], $attachments) as $trow) {
+        $g = entity_tags($id, (int)$trow['id']);
+        $tagMap[(int)$trow['id']] = [
+            'person' => implode('，', array_column($g['person'], 'name')),
+            'place'  => implode('，', array_column($g['place'], 'name')),
+            'tag'    => implode('，', array_column($g['tag'], 'name')),
+        ];
+    }
+    ?>
+    <script>window.EblogArticleTags = <?= json_encode($tagMap, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
+    <div id="tag-modal" class="tag-modal" hidden>
+        <div class="tag-modal-backdrop" data-tag-close="1"></div>
+        <div class="tag-modal-panel">
+            <div class="tag-modal-head">
+                <strong id="tag-modal-title">设置标签</strong>
+                <button type="button" data-tag-close="1" aria-label="关闭">×</button>
+            </div>
+            <form id="tag-modal-form">
+                <input type="hidden" name="csrf" value="<?= h(eb_csrf_token()) ?>">
+                <input type="hidden" name="article_id" id="tag-article-id" value="">
+                <input type="hidden" name="attachment_id" id="tag-attachment-id" value="">
+                <div class="form-group"><label>人物（多个用逗号分隔）</label><input class="form-control" name="persons" id="tag-persons" placeholder="例如：爸爸、妈妈、小明"></div>
+                <div class="form-group"><label>地点（多个用逗号分隔）</label><input class="form-control" name="places" id="tag-places" placeholder="例如：龙川、罗浮山、家里"></div>
+                <div class="form-group"><label>标签（多个用逗号分隔）</label><input class="form-control" name="tags" id="tag-tags" placeholder="例如：生日、春节、旅行"></div>
+                <div class="btn-row">
+                    <button type="submit" class="btn btn-primary">保存标签</button>
+                    <button type="button" class="btn btn-outline" data-tag-close="1">取消</button>
+                </div>
+                <div class="help-text" id="tag-modal-msg"></div>
+            </form>
+        </div>
+    </div>
 </main>
 
 <?php require __DIR__ . '/inc/footer.php'; ?>

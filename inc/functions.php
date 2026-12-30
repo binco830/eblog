@@ -306,6 +306,74 @@ function photo_tmp_root(): string
     return EBLOG_PHOTO_PRIVATE . DIRECTORY_SEPARATOR . '_tmp';
 }
 
+/* ---------------- V8.5 派生图缓存：从相片原图目录分离到 photo-cache/public|private ---------------- */
+
+/** 派生图缓存的两个根目录（绝对路径） */
+function derived_roots(): array
+{
+    return [EBLOG_CACHE_PUBLIC, EBLOG_CACHE_PRIVATE];
+}
+
+/** 派生图缓存的两个根目录（站点相对路径） */
+function derived_root_rels(): array
+{
+    return ['photo-cache/public', 'photo-cache/private'];
+}
+
+/** 由原图相对路径推导对应的派生图缓存根目录（public / private） */
+function derived_root_for_orig(string $origRel): string
+{
+    $norm = str_replace('\\', '/', ltrim($origRel, '/'));
+    return strpos($norm, 'photo-public/') === 0 ? 'photo-cache/public' : 'photo-cache/private';
+}
+
+/** 由原图相对路径得到派生图所在目录（保留文章相片文件夹层级） */
+function derived_dir_rel(string $origRel): string
+{
+    $norm = str_replace('\\', '/', ltrim($origRel, '/'));
+    $isPublic = strpos($norm, 'photo-public/') === 0;
+    $root = $isPublic ? 'photo-public/' : 'photo-private/';
+    $cacheRoot = $isPublic ? 'photo-cache/public' : 'photo-cache/private';
+    $sub = substr($norm, strlen($root));
+    $dir = dirname($sub);
+    return ($dir === '' || $dir === '.') ? $cacheRoot : $cacheRoot . '/' . $dir;
+}
+
+/** 由原图相对路径得到浏览大图、缩略图的缓存相对路径 */
+function derived_view_rel(string $origRel): string
+{
+    $stem = eb_filename_no_ext(eb_basename($origRel));
+    return derived_dir_rel($origRel) . '/view_' . $stem . '.jpg';
+}
+
+function derived_thumb_rel(string $origRel): string
+{
+    $stem = eb_filename_no_ext(eb_basename($origRel));
+    return derived_dir_rel($origRel) . '/thumb_' . $stem . '.jpg';
+}
+
+/** 由相片前缀（photo-public/xxx/ 或 photo-private/xxx/）推导派生图前缀 */
+function derived_prefix_from_photo_prefix(string $photoPrefix): string
+{
+    $norm = str_replace('\\', '/', $photoPrefix);
+    if ($norm === '') {
+        return '';
+    }
+    $root = strpos($norm, 'photo-public/') === 0 ? 'photo-cache/public' : 'photo-cache/private';
+    $dir = substr($norm, strpos($norm, '/') + 1);
+    return $root . '/' . $dir;
+}
+
+/** 确保派生图缓存目录存在，返回绝对路径 */
+function ensure_derived_dir(string $origRel): string
+{
+    $abs = abs_from_rel(derived_dir_rel($origRel));
+    if ($abs !== '' && !is_dir($abs)) {
+        @mkdir($abs, 0755, true);
+    }
+    return $abs;
+}
+
 /** 文章图片目录相对路径（photo-public / photo-private 前缀） */
 function article_dir_rel(array $article): string
 {
@@ -402,7 +470,7 @@ function clean_filename(string $name, int $maxLen = 60): string
     return trim($name, " .　");
 }
 
-/** 文章图片文件夹命名规则：相片年.月.日-文章标题（标题超过 10 个字截断） */
+/** 文章图片文件夹命名规则：相片年.月.日-完整文章标题（不再按 10 字截断；仅做文件系统安全上限保护） */
 function article_photo_dir(string $title, string $date, int $excludeId = 0): string
 {
     $datePart = substr($date, 0, 10);
@@ -410,13 +478,7 @@ function article_photo_dir(string $title, string $date, int $excludeId = 0): str
         $datePart = date('Y-m-d');
     }
     $datePart = str_replace('-', '.', $datePart);
-    $titlePart = clean_filename($title, 50);
-    if (function_exists('mb_substr')) {
-        $titlePart = mb_substr($titlePart, 0, 10, 'UTF-8');
-    } else {
-        $chars = preg_split('//u', $titlePart, -1, PREG_SPLIT_NO_EMPTY);
-        $titlePart = implode('', array_slice($chars ?: [], 0, 10));
-    }
+    $titlePart = clean_filename($title, 120);
     $titlePart = trim($titlePart, " .　-");
     if ($titlePart === '') {
         $titlePart = '未命名';
@@ -557,12 +619,12 @@ function sanitize_html(string $html): string
                         $child->removeAttribute($attr->name);
                         continue;
                     }
-                    if ($an === 'src' && !preg_match('#^(photo-public/|photo-private/|https?://|/)#i', $av)) {
+                    if ($an === 'src' && !preg_match('#^(photo-public/|photo-private/|photo-cache/|https?://|/)#i', $av)) {
                         $child->removeAttribute($attr->name);
                         continue;
                     }
                 }
-                if ($an === 'poster' && !preg_match('#^(photo-public/|photo-private/|assets/|https?://|/)#i', $av)) {
+                if ($an === 'poster' && !preg_match('#^(photo-public/|photo-private/|photo-cache/|assets/|https?://|/)#i', $av)) {
                     $child->removeAttribute($attr->name);
                     continue;
                 }
@@ -994,7 +1056,7 @@ function count_comments(int $articleId): int
     return (int)$stmt->fetchColumn();
 }
 
-/** 递归删除目录（限定在 photo-public / photo-private 目录内） */
+/** 递归删除目录（限定在照片与派生图缓存根目录内） */
 function rrmdir(string $dir): bool
 {
     $target = str_replace('\\', '/', realpath($dir) ?: $dir);
@@ -1002,7 +1064,7 @@ function rrmdir(string $dir): bool
         return false;
     }
     $inside = false;
-    foreach (photo_roots() as $root) {
+    foreach (array_merge(photo_roots(), derived_roots()) as $root) {
         $photoRoot = str_replace('\\', '/', realpath($root) ?: $root);
         if (strpos($target, $photoRoot . '/') === 0) {
             $inside = true;
@@ -1078,10 +1140,36 @@ function delete_article_cascade(int $id): bool
     if ($dirAbs !== '') {
         rrmdir($dirAbs);
     }
+    // 同步删除独立的派生图缓存目录
+    $firstOrig = db()->prepare('SELECT orig_path FROM attachments WHERE article_id = ? LIMIT 1');
+    $firstOrig->execute([$id]);
+    $sample = (string)$firstOrig->fetchColumn();
+    if ($sample === '' && $dirAbs !== '') {
+        $sample = rel_from_abs($dirAbs) . '/placeholder.jpg';
+    }
+    if ($sample !== '') {
+        rrmdir(abs_from_rel(derived_dir_rel($sample)));
+    }
     return true;
 }
 
-/** 文章标题、发布日期或分享范围变化时，同步重命名/迁移图片目录并更新附件路径；返回 [旧前缀, 新前缀] */
+/** 目录迁移时重映射单条附件路径 */
+function remap_article_photo_path(string $rel, string $oldPrefix, string $newPrefix, string $oldDerivedPrefix, string $newDerivedPrefix): string
+{
+    if ($rel === '') {
+        return '';
+    }
+    $norm = str_replace('\\', '/', $rel);
+    if ($oldDerivedPrefix !== '' && $newDerivedPrefix !== '' && strpos($norm, $oldDerivedPrefix) === 0) {
+        return $newDerivedPrefix . substr($norm, strlen($oldDerivedPrefix));
+    }
+    if ($oldPrefix !== '' && $newPrefix !== '' && strpos($norm, $oldPrefix) === 0) {
+        return $newPrefix . substr($norm, strlen($oldPrefix));
+    }
+    return $rel;
+}
+
+/** 文章标题、发布日期或分享范围变化时，同步重命名/迁移相片目录与派生图缓存，并更新附件路径；返回 [旧前缀, 新前缀] */
 function sync_article_photo_dir(int $id, string $title, string $date, string $newScope = ''): array
 {
     $article = get_article($id);
@@ -1095,19 +1183,24 @@ function sync_article_photo_dir(int $id, string $title, string $date, string $ne
     if ($oldPrefix === $newPrefix) {
         return ['', ''];
     }
-    $oldAbs = $oldPrefix !== '' ? abs_from_rel(rtrim($oldPrefix, '/')) : '';
-    $newAbs = $newPrefix !== '' ? abs_from_rel(rtrim($newPrefix, '/')) : '';
-    if ($oldAbs !== '' && $newAbs !== '' && is_dir($oldAbs) && !is_dir($newAbs)) {
+    $oldDerivedPrefix = derived_prefix_from_photo_prefix($oldPrefix);
+    $newDerivedPrefix = derived_prefix_from_photo_prefix($newPrefix);
+    $moveDir = function (string $oldP, string $newP): void {
+        $oldAbs = $oldP !== '' ? abs_from_rel(rtrim($oldP, '/')) : '';
+        $newAbs = $newP !== '' ? abs_from_rel(rtrim($newP, '/')) : '';
+        if ($oldAbs === '' || $newAbs === '' || !is_dir($oldAbs) || is_dir($newAbs)) {
+            return;
+        }
         $parent = dirname($newAbs);
         if (!is_dir($parent)) {
             @mkdir($parent, 0755, true);
         }
-        if (!@rename($oldAbs, $newAbs)) {
-            if (copy_dir_recursive($oldAbs, $newAbs)) {
-                rrmdir($oldAbs);
-            }
+        if (!@rename($oldAbs, $newAbs) && copy_dir_recursive($oldAbs, $newAbs)) {
+            rrmdir($oldAbs);
         }
-    }
+    };
+    $moveDir($oldPrefix, $newPrefix);
+    $moveDir($oldDerivedPrefix, $newDerivedPrefix);
     $pdo = db();
     $pdo->beginTransaction();
     try {
@@ -1117,9 +1210,9 @@ function sync_article_photo_dir(int $id, string $title, string $date, string $ne
         $upd = $pdo->prepare('UPDATE attachments SET orig_path = ?, view_path = ?, thumb_path = ? WHERE id = ?');
         foreach ($rows->fetchAll() as $row) {
             $upd->execute([
-                replace_photo_prefix($row['orig_path'], $oldPrefix, $newPrefix),
-                replace_photo_prefix($row['view_path'], $oldPrefix, $newPrefix),
-                replace_photo_prefix($row['thumb_path'], $oldPrefix, $newPrefix),
+                remap_article_photo_path($row['orig_path'], $oldPrefix, $newPrefix, $oldDerivedPrefix, $newDerivedPrefix),
+                remap_article_photo_path($row['view_path'], $oldPrefix, $newPrefix, $oldDerivedPrefix, $newDerivedPrefix),
+                remap_article_photo_path($row['thumb_path'], $oldPrefix, $newPrefix, $oldDerivedPrefix, $newDerivedPrefix),
                 $row['id'],
             ]);
         }
@@ -1341,10 +1434,7 @@ function save_uploaded_images(array $files, int $articleId, bool $isAdminAction 
         $targetAbs = pending_tmp_dir();
         $targetRel = rel_from_abs($targetAbs);
     }
-    $derivedAbs = $targetAbs . DIRECTORY_SEPARATOR . '_derived';
-    if (!is_dir($derivedAbs)) {
-        @mkdir($derivedAbs, 0755, true);
-    }
+    $derivedAbs = ensure_derived_dir($targetRel . '/placeholder.jpg');
 
     $names = is_array($files['name'] ?? null) ? $files['name'] : [$files['name'] ?? ''];
     $types = is_array($files['type'] ?? null) ? $files['type'] : [$files['type'] ?? ''];
@@ -1394,7 +1484,7 @@ function save_uploaded_images(array $files, int $articleId, bool $isAdminAction 
         $takenAt = $isImage ? exif_taken_at($tmp) : '';
         // 保留图片原名 + 3 位随机数，避免同目录同名覆盖；冲突时重新取随机数
         $stem = clean_filename(eb_filename_no_ext((string)$origName), 60);
-        if ($stem === '' || $stem === '_derived') {
+        if ($stem === '') {
             $stem = '图片';
         }
         $dest = '';
@@ -1429,29 +1519,36 @@ function save_uploaded_images(array $files, int $articleId, bool $isAdminAction 
             list($dest, $compressed) = compress_to_limit($dest);
         }
         $destName = eb_basename($dest);
-        $base = eb_filename_no_ext($destName);
         $origRel = $targetRel . '/' . $destName;
         $viewRel = $origRel;
         $thumbRel = $origRel;
+        $derivedAbs = ensure_derived_dir($origRel);
+        $viewRelDerived = derived_view_rel($origRel);
+        $thumbRelDerived = derived_thumb_rel($origRel);
+        $viewJpeg = $derivedAbs . DIRECTORY_SEPARATOR . eb_basename($viewRelDerived);
+        $thumbJpeg = $derivedAbs . DIRECTORY_SEPARATOR . eb_basename($thumbRelDerived);
         if ($mediaType === 'video') {
             $viewRel = $origRel;
             $thumbRel = '';
         } elseif ($isHeic) {
-            // 保留 HEIC 原图供下载，生成 JPEG 预览与缩略图供浏览器浏览
-            $viewJpeg = $targetAbs . DIRECTORY_SEPARATOR . '_derived' . DIRECTORY_SEPARATOR . 'view_' . $base . '.jpg';
-            $thumbJpeg = $targetAbs . DIRECTORY_SEPARATOR . '_derived' . DIRECTORY_SEPARATOR . 'thumb_' . $base . '.jpg';
+            // 保留 HEIC 原图供下载，生成高画质 JPEG 预览与缩略图供浏览器浏览
             if (heic_to_jpeg($dest, $viewJpeg)) {
-                make_resized_image($viewJpeg, $thumbJpeg, 320, 240, 80);
-                $viewRel = $targetRel . '/_derived/view_' . $base . '.jpg';
-                $thumbRel = is_file($thumbJpeg) ? $targetRel . '/_derived/thumb_' . $base . '.jpg' : $viewRel;
+                make_resized_image($viewJpeg, $thumbJpeg, 400, 300, 88);
+                $viewRel = $viewRelDerived;
+                $thumbRel = is_file($thumbJpeg) ? $thumbRelDerived : $viewRel;
             }
         } elseif ($isImage && !$animated) {
-            $viewRel = $targetRel . '/_derived/view_' . $base . '.jpg';
-            $thumbRel = $targetRel . '/_derived/thumb_' . $base . '.jpg';
-            make_resized_image($dest, $targetAbs . DIRECTORY_SEPARATOR . '_derived' . DIRECTORY_SEPARATOR . 'view_' . $base . '.jpg', 1400, 1050, 85);
-            make_resized_image($dest, $targetAbs . DIRECTORY_SEPARATOR . '_derived' . DIRECTORY_SEPARATOR . 'thumb_' . $base . '.jpg', 320, 240, 80);
-            $viewRel = is_file(abs_from_rel($viewRel)) ? $viewRel : $origRel;
-            $thumbRel = is_file(abs_from_rel($thumbRel)) ? $thumbRel : $origRel;
+            $origBytes = (int)@filesize($dest);
+            // 1MB 以内直接显示原图；超过 1MB 生成高画质浏览图（2000px / 质量 92）
+            if ($origBytes > 0 && $origBytes <= EBLOG_ORIGINAL_VIEW_BYTES) {
+                $viewRel = $origRel;
+            } else {
+                make_resized_image($dest, $viewJpeg, 2000, 1500, 92);
+                $viewRel = is_file($viewJpeg) ? $viewRelDerived : $origRel;
+            }
+            // 列表缩略图同步提质（400px / 质量 88）
+            make_resized_image($dest, $thumbJpeg, 400, 300, 88);
+            $thumbRel = is_file($thumbJpeg) ? $thumbRelDerived : $origRel;
         }
 
         $attId = 0;
@@ -1532,10 +1629,6 @@ function finalize_pending_uploads(int $articleId, string &$content): void
     if (!is_dir($targetAbs)) {
         @mkdir($targetAbs, 0755, true);
     }
-    $derivedAbs = $targetAbs . DIRECTORY_SEPARATOR . '_derived';
-    if (!is_dir($derivedAbs)) {
-        @mkdir($derivedAbs, 0755, true);
-    }
     $pdo = db();
     $sort = (int)$pdo->query('SELECT COALESCE(MAX(sort_order), 0) FROM attachments WHERE article_id = ' . $articleId)->fetchColumn();
     $urlMap = [];
@@ -1553,19 +1646,21 @@ function finalize_pending_uploads(int $articleId, string &$content): void
         @rename($srcOrig, $targetAbs . DIRECTORY_SEPARATOR . $newName);
 
         $stem = eb_filename_no_ext($newName);
-        $tmpDerivedAbs = dirname($srcOrig) . DIRECTORY_SEPARATOR . '_derived';
+        $newDerivedAbs = ensure_derived_dir($newOrig);
+        $oldDerivedAbs = abs_from_rel(derived_dir_rel($oldOrig));
         foreach (['view_' . $stem . '.jpg', 'thumb_' . $stem . '.jpg'] as $derivedName) {
-            $srcDerived = $tmpDerivedAbs . DIRECTORY_SEPARATOR . $derivedName;
-            if (is_file($srcDerived)) {
-                @rename($srcDerived, $derivedAbs . DIRECTORY_SEPARATOR . $derivedName);
+            $dstDerived = $newDerivedAbs . DIRECTORY_SEPARATOR . $derivedName;
+            $srcDerived = $oldDerivedAbs . DIRECTORY_SEPARATOR . $derivedName;
+            if (is_file($srcDerived) && !is_file($dstDerived)) {
+                @rename($srcDerived, $dstDerived);
             }
         }
         $mediaType = (string)($item['media_type'] ?? 'image');
         if ($mediaType !== 'video') {
             $mediaType = 'image';
         }
-        $newView = $targetRel . '/_derived/view_' . $stem . '.jpg';
-        $newThumb = $targetRel . '/_derived/thumb_' . $stem . '.jpg';
+        $newView = derived_view_rel($newOrig);
+        $newThumb = derived_thumb_rel($newOrig);
         if ($mediaType === 'video') {
             $newView = $newOrig;
             $newThumb = '';
@@ -1610,17 +1705,18 @@ function finalize_pending_uploads(int $articleId, string &$content): void
 
 function cleanup_old_tmp(): void
 {
-    $tmpRoot = photo_tmp_root();
-    if (!is_dir($tmpRoot)) {
-        return;
-    }
-    foreach (scandir($tmpRoot) as $name) {
-        if ($name === '.' || $name === '..') {
+    foreach ([photo_tmp_root(), EBLOG_CACHE_PRIVATE . DIRECTORY_SEPARATOR . '_tmp'] as $tmpRoot) {
+        if (!is_dir($tmpRoot)) {
             continue;
         }
-        $dir = $tmpRoot . DIRECTORY_SEPARATOR . $name;
-        if (is_dir($dir) && filemtime($dir) < time() - 86400 * 3) {
-            rrmdir($dir);
+        foreach (scandir($tmpRoot) as $name) {
+            if ($name === '.' || $name === '..') {
+                continue;
+            }
+            $dir = $tmpRoot . DIRECTORY_SEPARATOR . $name;
+            if (is_dir($dir) && filemtime($dir) < time() - 86400 * 3) {
+                rrmdir($dir);
+            }
         }
     }
 }
@@ -1657,10 +1753,11 @@ function cleanup_session_tmp(): void
     if ($token === '' || !preg_match('/^[a-f0-9]{16,32}$/i', $token)) {
         return;
     }
-    $tmpRoot = photo_tmp_root();
-    $dir = $tmpRoot . DIRECTORY_SEPARATOR . $token;
-    if (is_dir($dir)) {
-        rrmdir($dir);
+    foreach ([photo_tmp_root(), EBLOG_CACHE_PRIVATE . DIRECTORY_SEPARATOR . '_tmp'] as $tmpRoot) {
+        $dir = $tmpRoot . DIRECTORY_SEPARATOR . $token;
+        if (is_dir($dir)) {
+            rrmdir($dir);
+        }
     }
 }
 
@@ -1670,4 +1767,126 @@ function reset_pending_uploads(): void
     cleanup_session_tmp();
     $_SESSION['eblog_pending_uploads'] = [];
     $_SESSION['eblog_tmp_token'] = bin2hex(random_bytes(12));
+}
+
+/* ---------------- V8.5 人物 / 地点 / 标签 ---------------- */
+
+/** 标签类型名称映射 */
+function tag_kinds(): array
+{
+    return ['person' => '人物', 'place' => '地点', 'tag' => '标签'];
+}
+
+/** 解析逗号/顿号/分号/换行分隔的标签输入 */
+function parse_tag_input(string $raw): array
+{
+    $parts = preg_split('/[,，、;；\r\n]+/u', $raw) ?: [];
+    $out = [];
+    foreach ($parts as $p) {
+        $name = trim($p);
+        if ($name === '') continue;
+        if (function_exists('mb_substr')) {
+            $name = mb_substr($name, 0, 30, 'UTF-8');
+        } else {
+            $name = substr($name, 0, 90);
+        }
+        $out[$name] = $name;
+        if (count($out) >= 20) break;
+    }
+    return array_values($out);
+}
+
+/** 获取或新建标签 ID */
+function tag_id_upsert(string $name, string $kind): int
+{
+    $pdo = db();
+    $stmt = $pdo->prepare('SELECT id FROM tags WHERE kind = ? AND name = ? LIMIT 1');
+    $stmt->execute([$kind, $name]);
+    $id = (int)$stmt->fetchColumn();
+    $stmt->closeCursor();
+    if ($id > 0) {
+        return $id;
+    }
+    $pdo->prepare('INSERT OR IGNORE INTO tags (name, kind, created_at) VALUES (?, ?, ?)')
+        ->execute([$name, $kind, now()]);
+    $stmt->execute([$kind, $name]);
+    $id = (int)$stmt->fetchColumn();
+    $stmt->closeCursor();
+    return $id;
+}
+
+/** 保存某篇文章或某张照片的标签（attachmentId=0 表示文章级标签） */
+function save_entity_tags(int $articleId, int $attachmentId, array $personNames, array $placeNames, array $tagNames): void
+{
+    $pdo = db();
+    $groups = ['person' => $personNames, 'place' => $placeNames, 'tag' => $tagNames];
+    $ids = [];
+    foreach ($groups as $kind => $names) {
+        foreach ($names as $name) {
+            $name = trim((string)$name);
+            if ($name === '') continue;
+            $ids[] = tag_id_upsert($name, $kind);
+        }
+    }
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare('DELETE FROM tag_links WHERE article_id = ? AND attachment_id = ?')
+            ->execute([$articleId, $attachmentId]);
+        $ins = $pdo->prepare('INSERT OR IGNORE INTO tag_links (tag_id, article_id, attachment_id) VALUES (?, ?, ?)');
+        foreach (array_unique($ids) as $tid) {
+            $ins->execute([$tid, $articleId, $attachmentId]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+}
+
+/** 读取文章级或单张照片级标签，按类型分组返回 */
+function entity_tags(int $articleId, int $attachmentId = 0): array
+{
+    $out = ['person' => [], 'place' => [], 'tag' => []];
+    $stmt = db()->prepare('SELECT t.id, t.name, t.kind FROM tag_links tl
+        JOIN tags t ON t.id = tl.tag_id
+        WHERE tl.article_id = ? AND tl.attachment_id = ?
+        ORDER BY t.kind, t.name COLLATE NOCASE');
+    $stmt->execute([$articleId, $attachmentId]);
+    foreach ($stmt->fetchAll() as $row) {
+        $out[$row['kind']][] = ['id' => (int)$row['id'], 'name' => (string)$row['name']];
+    }
+    return $out;
+}
+
+/** 照片的有效标签：照片自身标签 + 所属文章级标签，同名去重 */
+function attachment_effective_tags(int $articleId, int $attachmentId): array
+{
+    $own = entity_tags($articleId, $attachmentId);
+    $art = entity_tags($articleId, 0);
+    foreach ($art as $kind => $items) {
+        $exists = array_column($own[$kind], 'name');
+        foreach ($items as $it) {
+            if (!in_array($it['name'], $exists, true)) {
+                $own[$kind][] = $it;
+            }
+        }
+    }
+    return $own;
+}
+
+/** 当前用户可见范围内的可用标签（含各标签可见照片数），避免泄露私有标签 */
+function visible_tag_options(string $kind): array
+{
+    list($visSql, $visParams) = visible_articles_where('a');
+    $sql = 'SELECT t.id, t.name, COUNT(DISTINCT att.id) AS photo_count
+        FROM tags t
+        JOIN tag_links tl ON tl.tag_id = t.id
+        JOIN articles a ON a.id = tl.article_id
+        JOIN attachments att ON att.article_id = a.id AND att.media_type = \'image\'
+        WHERE ' . $visSql . ' AND t.kind = ?
+        GROUP BY t.id, t.name
+        ORDER BY photo_count DESC, t.name COLLATE NOCASE';
+    $stmt = db()->prepare($sql);
+    $stmt->execute(array_merge($visParams, [$kind]));
+    return $stmt->fetchAll();
 }

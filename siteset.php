@@ -23,7 +23,6 @@ $layout = 'admin';
 <?php require __DIR__ . '/inc/header.php'; ?>
 <div class="panel">
     <h2 class="panel-title">系统设置</h2>
-    <p class="help-text">当前版本 <?= h(EBLOG_VERSION) ?>。关于页面内容为官方固定说明，如需反馈意见请发邮件至官方邮箱。</p>
     <?php if ($msg): ?><div class="alert alert-success"><?= h($msg) ?></div><?php endif; ?>
     <?php if ($err): ?><div class="alert alert-error"><?= h($err) ?></div><?php endif; ?>
     <form method="post" action="siteset.php" id="setting-form">

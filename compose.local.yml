@@ -4,7 +4,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: eblog:v8.1
+    image: eblog:v8.5
     container_name: eblog
     restart: unless-stopped
     ports:
@@ -15,3 +15,4 @@ services:
       - ./data:/var/www/html/data
       - ./photo-public:/var/www/html/photo-public
       - ./photo-private:/var/www/html/photo-private
+      - ./photo-cache:/var/www/html/photo-cache

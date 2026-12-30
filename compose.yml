@@ -9,7 +9,8 @@ services:
     environment:
       TZ: Asia/Shanghai
     volumes:
-      # 只持久化数据与照片，不要挂载整个站点目录（会覆盖程序代码）
+      # 只持久化数据与照片/缓存，不要挂载整个站点目录（会覆盖程序代码）
       - ./data:/var/www/html/data
       - ./photo-public:/var/www/html/photo-public
       - ./photo-private:/var/www/html/photo-private
+      - ./photo-cache:/var/www/html/photo-cache

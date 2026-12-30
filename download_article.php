@@ -31,7 +31,7 @@ if (!$inside || !is_dir($dirAbs) || $dirName === '' || strpos($dirName, '..') !=
 
 $files = [];
 foreach (scandir($dirAbs) as $name) {
-    if ($name === '.' || $name === '..' || $name === '_derived' || strpos($name, '.') === 0) {
+    if ($name === '.' || $name === '..' || strpos($name, '.') === 0) {
         continue;
     }
     $full = $dirAbs . DIRECTORY_SEPARATOR . $name;

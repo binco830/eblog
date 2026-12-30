@@ -14,6 +14,7 @@ $navActive = isset($navActive) ? (string)$navActive : '';
 $siteName = EBLOG_SITE_NAME;
 $navItems = [
     'home'   => ['首页', 'index.php'],
+    'photos' => ['照片墙', 'photos.php'],
     'add'    => ['撰写文章', 'add.php'],
     'manage' => ['管理', 'gl.php'],
     'archive'=> ['归档', 'archive.php'],

@@ -23,6 +23,7 @@ if (!can_delete_attachment($att)) {
     exit;
 }
 $paths = array_filter([$att['orig_path'], $att['view_path'], $att['thumb_path']]);
+db()->prepare('DELETE FROM tag_links WHERE attachment_id = ?')->execute([$id]);
 db()->prepare('DELETE FROM attachments WHERE id = ?')->execute([$id]);
 foreach ($paths as $rel) {
     $abs = abs_from_rel($rel);

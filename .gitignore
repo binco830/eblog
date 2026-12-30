@@ -5,6 +5,13 @@
 !/photo-public/.htaccess
 /photo-private/*
 !/photo-private/.htaccess
+/photo-cache/*
+!/photo-cache/public/
+!/photo-cache/private/
+/photo-cache/public/*
+!/photo-cache/public/.htaccess
+/photo-cache/private/*
+!/photo-cache/private/.htaccess
 
 # 本地环境、备份与临时文件
 .env
